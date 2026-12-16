@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b1b">
+<title>Galaxy Vault | Your Personal Cloud</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{--bg:#080b1b;--panel:#11162c;--panel2:#171e38;--border:rgba(255,255,255,.09);--text:#f5f6ff;--muted:#929bb9;--purple:#895cff;--blue:#3f9cff;--green:#35d6a0;--danger:#ff637d}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:radial-gradient(ellipse at 10% 0%,rgba(112,65,255,.13),transparent 38%),radial-gradient(ellipse at 90% 80%,rgba(35,120,255,.09),transparent 35%),var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.gradient-text{background:linear-gradient(110deg,#a88aff,#55baff,#e16cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo{display:flex;align-items:center;gap:12px;font-family:"Space Grotesk",sans-serif;font-weight:800;font-size:23px;letter-spacing:-.8px}
+.logo-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#895cff,#3d8cff);box-shadow:0 5px 25px #754eff50;font-size:23px}
+.btn{border:0;border-radius:11px;padding:13px 19px;font-weight:700;transition:.2s}.btn:hover{transform:translateY(-2px);filter:brightness(1.12)}.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-primary{color:white;background:linear-gradient(110deg,#895cff,#478cff);box-shadow:0 5px 20px #754eff35}.btn-secondary{color:white;background:#202944;border:1px solid var(--border)}.btn-danger{color:#ff8295;background:#ff637d15;border:1px solid #ff637d30}.btn-full{width:100%}
+#authScreen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:25px}
+.auth-header{margin-bottom:35px;text-align:center}.auth-header .logo{justify-content:center;margin-bottom:15px}.auth-header p{color:var(--muted);font-size:14px}
+.auth-card{width:100%;max-width:440px;padding:35px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(145deg,#161d38ee,#0f1428ee);box-shadow:0 20px 80px #0006}
+.auth-card h2{font-family:"Space Grotesk",sans-serif;font-size:27px;margin-bottom:8px}.auth-subtitle{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:25px}
+.field{margin-bottom:17px}.field label{display:block;font-size:13px;font-weight:600;margin-bottom:9px}
+.input-wrap{position:relative}.input-wrap input{width:100%;padding:14px;color:white;background:#090f22;border:1px solid var(--border);border-radius:11px;outline:none;transition:.2s}.input-wrap input:focus{border-color:var(--purple);box-shadow:0 0 0 3px #895cff20}
+.toggle-password{position:absolute;right:13px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted)}
+.auth-switch{text-align:center;margin-top:23px;color:var(--muted);font-size:13px}.auth-switch button{background:none;border:0;color:#a88aff;font-weight:700}
+.security-note{padding:13px;margin-top:19px;background:#895cff12;border:1px solid #895cff30;border-radius:11px;font-size:12px;color:#b8a7ff;line-height:1.6}
+.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 5%;background:#0d1225ef;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;backdrop-filter:blur(20px)}
+.topbar-right{display:flex;align-items:center;gap:14px}.vault-badge{background:#895cff18;border:1px solid #895cff40;padding:9px 13px;border-radius:9px;font-size:12px;color:#c4adff}
+.avatar{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#895cff,#3f9cff);font-weight:800}
+.dashboard-layout{max-width:1450px;margin:auto;padding:35px 5%;display:grid;grid-template-columns:220px 1fr;gap:30px}
+.sidebar{padding-top:5px}.sidebar-title{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#65708f;margin:22px 0 12px}
+.nav-item{width:100%;display:flex;align-items:center;gap:12px;padding:13px;border:0;background:transparent;color:var(--muted);border-radius:10px;text-align:left;margin-bottom:5px;font-size:13px;font-weight:600}
+.nav-item.active,.nav-item:hover{background:#895cff20;color:#bba4ff}.nav-icon{font-size:18px}.main-content{min-width:0}
+.welcome{margin-bottom:30px}.welcome h1{font-family:"Space Grotesk",sans-serif;font-size:clamp(25px,4vw,34px);margin-bottom:8px}.welcome p{color:var(--muted);font-size:14px}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px}
+.stat-card{padding:21px;background:linear-gradient(145deg,#171e38,#11172d);border:1px solid var(--border);border-radius:15px}
+.stat-icon{font-size:22px;margin-bottom:15px}.stat-card h3{font-size:25px;margin-bottom:6px}.stat-card p{color:var(--muted);font-size:12px}
+.storage-card{padding:23px;border:1px solid var(--border);border-radius:16px;background:var(--panel);margin-bottom:28px}
+.storage-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}.storage-heading h3{font-size:16px}.storage-heading span{color:var(--muted);font-size:12px}
+.progress-track{height:9px;border-radius:20px;background:#252e4a;overflow:hidden}.progress-bar{width:0%;height:100%;background:linear-gradient(90deg,#895cff,#45baff);border-radius:20px;transition:width .4s}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}.section-heading h2{font-family:"Space Grotesk",sans-serif;font-size:21px}
+.search-box{width:230px;padding:11px 13px;border:1px solid var(--border);border-radius:10px;background:#11182e;color:white;outline:none}
+.upload-zone{border:1.5px dashed #895cff65;border-radius:15px;background:#895cff09;padding:30px;text-align:center;margin-bottom:23px;transition:.2s}
+.upload-zone.dragover{background:#895cff25;border-color:#a88aff}
+.upload-progress{display:none;padding:17px 18px;margin:-8px 0 23px;background:#151d38;border:1px solid #895cff55;border-radius:14px}
+.upload-progress.active{display:block}.upload-progress-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.upload-progress-title{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upload-progress-percent{font-size:12px;color:#bba4ff;white-space:nowrap}.upload-progress-track{height:8px;background:#252e4a;border-radius:20px;overflow:hidden}.upload-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#895cff,#45baff);border-radius:20px;transition:width .12s linear}.upload-progress-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:11px}.upload-progress-status{font-size:11px;color:var(--muted)}.cancel-upload-btn{padding:7px 12px;border-radius:8px;border:1px solid #ff637d70;background:#ff637d16;color:#ff91a3;font-size:11px;font-weight:700}.cancel-upload-btn:disabled{opacity:.5;cursor:not-allowed}
+.upload-spinner{display:inline-block;width:12px;height:12px;border:2px solid #ffffff35;border-top-color:#bba4ff;border-radius:50%;animation:uploadSpin .7s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes uploadSpin{to{transform:rotate(360deg)}}.upload-zone .upload-icon{font-size:37px;margin-bottom:12px}.upload-zone h3{font-size:15px;margin-bottom:7px}.upload-zone p{color:var(--muted);font-size:12px;margin-bottom:16px}
+#fileInput{display:none}.file-list{border:1px solid var(--border);border-radius:15px;overflow:hidden;background:var(--panel)}
+.file-row{display:flex;align-items:center;gap:14px;padding:16px;border-bottom:1px solid var(--border)}.file-row:last-child{border-bottom:0}
+.file-icon{width:43px;height:43px;display:grid;place-items:center;background:#895cff18;border-radius:11px;font-size:22px;flex-shrink:0}
+.file-info{flex:1;min-width:0}.file-info h4{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}.file-info p{color:var(--muted);font-size:11px}
+.file-actions{display:flex;gap:8px}.icon-btn{width:36px;height:36px;border:1px solid var(--border);background:#202944;color:white;border-radius:9px}.icon-btn:hover{border-color:var(--purple)}
+.empty-state{text-align:center;padding:45px 15px;color:var(--muted)}.empty-state div{font-size:40px;margin-bottom:12px}
+.toast{position:fixed;right:22px;bottom:22px;max-width:360px;padding:15px 19px;border-radius:12px;background:#202b47;border:1px solid #895cff70;color:white;box-shadow:0 10px 35px #0006;z-index:100;font-size:13px;line-height:1.5;animation:slideIn .3s ease}
+@keyframes slideIn{from{transform:translateY(15px);opacity:0}to{transform:translateY(0);opacity:1}}
+footer{text-align:center;color:#59627d;padding:25px;font-size:12px;border-top:1px solid var(--border)}
+@media(max-width:850px){.dashboard-layout{grid-template-columns:1fr;gap:20px}.sidebar{display:flex;overflow-x:auto;gap:7px;padding-bottom:8px}.sidebar-title{display:none}.nav-item{width:auto;white-space:nowrap;padding:11px 14px}}
+@media(max-width:600px){.topbar{padding:0 4%;height:67px}.logo{font-size:19px}.logo-icon{width:37px;height:37px}.vault-badge{font-size:10px;padding:8px}.dashboard-layout{padding:25px 4%}.stats-grid{grid-template-columns:repeat(2,1fr);gap:10px}.stat-card{padding:16px}.stat-card h3{font-size:21px}.section-heading{align-items:flex-start;flex-direction:column}.search-box{width:100%}.auth-card{padding:25px 20px}.file-row{gap:9px;padding:12px 10px}.file-icon{width:37px;height:37px}.file-actions{gap:4px}.icon-btn{width:32px;height:32px}.upload-zone{padding:25px 12px}.topbar-right{gap:7px}.topbar-right .btn{padding:9px 10px}}
+</style>
+</head>
+<body>
+
+<section id="authScreen">
+  <div class="auth-header">
+    <div class="logo"><div class="logo-icon">🌌</div><span>GALAXY <span class="gradient-text">VAULT</span></span></div>
+    <p>Your universe. Your files. Your private cloud.</p>
+  </div>
+  <div class="auth-card">
+    <div id="loginForm">
+      <h2>Welcome Back</h2>
+      <p class="auth-subtitle">Enter your Vault Code and password to access your personal cloud.</p>
+      <form id="loginFormElement">
+        <div class="field"><label for="loginCode">Vault Code</label><div class="input-wrap"><input id="loginCode" placeholder="Enter your Vault Code" required autocomplete="username"></div></div>
+        <div class="field"><label for="loginPassword">Password</label><div class="input-wrap"><input id="loginPassword" type="password" placeholder="Enter your password" required autocomplete="current-password"><button class="toggle-password" type="button" onclick="togglePassword('loginPassword',this)">👁</button></div></div>
+        <button class="btn btn-primary btn-full" type="submit">Access My Vault →</button>
+      </form>
+      <div class="auth-switch">New to Galaxy Vault? <button type="button" onclick="showRegister()">Create New Vault</button></div>
+    </div>
+    <div id="registerForm" class="hidden">
+      <h2>Create Your Vault</h2>
+      <p class="auth-subtitle">Create your secure cloud storage space. Choose your own Vault Code or leave it empty and we will generate one for you.</p>
+      <form id="registerFormElement">
+        <div class="field"><label for="registerCode">Choose Your Vault Code <span style="color:var(--muted);font-weight:400">(optional)</span></label><div class="input-wrap"><input id="registerCode" type="text" placeholder="Leave empty for an automatic code" minlength="5" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><small style="display:block;color:var(--muted);font-size:11px;margin-top:7px">5–20 letters or numbers only. Example: NOVA5</small></div></div>
+        <div class="field"><label for="registerPassword">Create Password</label><div class="input-wrap"><input id="registerPassword" type="password" placeholder="Minimum 8 characters" minlength="8" required autocomplete="new-password"><button class="toggle-password" type="button" onclick="togglePassword('registerPassword',this)">👁</button></div></div>
+        <div class="field"><label for="confirmPassword">Confirm Password</label><div class="input-wrap"><input id="confirmPassword" type="password" placeholder="Re-enter password" required autocomplete="new-password"></div></div>
+        <button class="btn btn-primary btn-full" type="submit">Create My Vault ✨</button>
+      </form>
+      <div class="security-note">🔐 You can create your own Vault Code (5–20 letters or numbers), or leave it empty to get an automatically generated code. Save it carefully. If you lose your login details, account recovery may not be possible without a recovery method.</div>
+      <div class="auth-switch">Already have a vault? <button type="button" onclick="showLogin()">Login Instead</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="dashboard" class="hidden">
+  <header class="topbar">
+    <div class="logo"><div class="logo-icon">🌌</div><span>GALAXY <span class="gradient-text">VAULT</span></span></div>
+    <div class="topbar-right"><div class="vault-badge" id="vaultBadge">GV-XXXXXXXX</div><div class="avatar">G</div><button class="btn btn-secondary" onclick="logout()">Logout</button></div>
+  </header>
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">WORKSPACE</div>
+      <button class="nav-item active" onclick="filterFiles('all',this)"><span class="nav-icon">📁</span>All Files</button>
+      <button class="nav-item" onclick="filterFiles('image',this)"><span class="nav-icon">🖼️</span>Images</button>
+      <button class="nav-item" onclick="filterFiles('document',this)"><span class="nav-icon">📄</span>Documents</button>
+      <button class="nav-item" onclick="filterFiles('video',this)"><span class="nav-icon">🎬</span>Videos</button>
+      <button class="nav-item" onclick="filterFiles('other',this)"><span class="nav-icon">📦</span>Other Files</button>
+      <div class="sidebar-title">ACCOUNT</div>
+      <button class="nav-item" onclick="showToast('Your files are stored in your private cloud space.')"><span class="nav-icon">🔐</span>Security</button>
+    </aside>
+    <main class="main-content">
+      <div class="welcome"><h1>Your Digital <span class="gradient-text">Universe</span> ✨</h1><p>Everything you need, safely stored in one place.</p></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon">📁</div><h3 id="totalFiles">0</h3><p>Total Files</p></div>
+        <div class="stat-card"><div class="stat-icon">💾</div><h3 id="usedStorage">0 B</h3><p>Storage Used</p></div>
+        <div class="stat-card"><div class="stat-icon">☁️</div><h3 id="remainingStorage">—</h3><p>Storage Available</p></div>
+      </div>
+      <div class="storage-card"><div class="storage-heading"><h3>☁️ Your Cloud Storage</h3><span id="storagePercent">Usage unavailable</span></div><div class="progress-track"><div class="progress-bar" id="storageBar"></div></div></div>
+      <div class="section-heading"><h2>Upload Files</h2></div>
+      <div class="upload-zone" id="uploadZone"><div class="upload-icon">☁️</div><h3>Drop your files here</h3><p>Or select files from your device</p><input type="file" id="fileInput" multiple><button class="btn btn-primary" id="chooseFilesBtn" type="button">+ Choose Files</button></div>
+      <div class="upload-progress" id="uploadProgress" role="status" aria-live="polite"><div class="upload-progress-top"><div class="upload-progress-title" id="uploadProgressTitle">Preparing upload…</div><div class="upload-progress-percent" id="uploadProgressPercent">0%</div></div><div class="upload-progress-track"><div class="upload-progress-fill" id="uploadProgressFill"></div></div><div class="upload-progress-bottom"><div class="upload-progress-status" id="uploadProgressStatus">Waiting to upload</div><button class="cancel-upload-btn" id="cancelUploadBtn" type="button">✕ Stop Upload</button></div></div>
+      <div class="section-heading"><h2 id="fileHeading">My Files</h2><input class="search-box" id="searchInput" placeholder="🔍 Search files..." autocomplete="off"></div>
+      <div class="file-list" id="fileList"><div class="empty-state"><div>📂</div><p>Your cloud is ready for its first upload.</p></div></div>
+    </main>
+  </div>
+  <footer>© <span id="year"></span> Galaxy Vault · Your universe, securely stored.</footer>
+</section>
+
+<div id="toastRegion" aria-live="polite"></div>
+
+<script>
+/*
+  FRONTEND API CONTRACT
+  The Flask backend (app.py) must implement:
+  POST /api/register  JSON: {password, vault_code?} -> {success:true, vault_code:"..."}
+  POST /api/login     JSON: {vault_code,password} -> {success:true,vault_code:"..."}
+  POST /api/logout
+  GET  /api/files     -> {files:[{id,name,size,mime_type,created_at}]}
+  POST /api/upload    multipart form-data: file
+  GET  /api/download/<file_id> -> file download response
+  DELETE /api/delete/<file_id>
+  GET  /api/storage   -> {used_bytes,limit_bytes} (optional but recommended)
+
+  Authentication should use secure HttpOnly session cookies set by Flask.
+  Do not put Supabase secret/service-role keys in this HTML file.
+*/
+const API = "/api";
+let currentVaultCode = "";
+let allFiles = [];
+let activeFilter = "all";
+let toastTimer;
+let activeUploadXHR = null;
+let uploadCancelled = false;
+
+const $ = id => document.getElementById(id);
+
+function showToast(message, duration=4000) {
+  $("toastRegion").innerHTML = "";
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  $("toastRegion").appendChild(toast);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.remove(), duration);
+}
+function showLogin() {
+  $("registerForm").classList.add("hidden");
+  $("loginForm").classList.remove("hidden");
+}
+function showRegister() {
+  $("loginForm").classList.add("hidden");
+  $("registerForm").classList.remove("hidden");
+}
+function togglePassword(id, button) {
+  const input = $(id);
+  input.type = input.type === "password" ? "text" : "password";
+  button.textContent = input.type === "password" ? "👁" : "🙈";
+}
+async function apiRequest(path, options={}) {
+  const response = await fetch(API + path, {
+    credentials: "same-origin",
+    ...options,
+    headers: options.body instanceof FormData
+      ? {...(options.headers || {})}
+      : {"Content-Type":"application/json", ...(options.headers || {})}
+  });
+  const contentType = response.headers.get("content-type") || "";
+  const data = contentType.includes("application/json") ? await response.json() : null;
+  if (!response.ok) throw new Error((data && (data.error || data.message)) || `Request failed (${response.status})`);
+  return data;
+}
+function setBusy(form, busy) {
+  const button = form.querySelector('button[type="submit"]');
+  if (!button) return;
+  button.disabled = busy;
+  if (busy) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = "Please wait…";
+  } else if (button.dataset.originalText) {
+    button.textContent = button.dataset.originalText;
+  }
+}
+$("loginFormElement").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  setBusy(form,true);
+  try {
+    const result = await apiRequest("/login", {
+      method:"POST",
+      body:JSON.stringify({
+        vault_code:$("loginCode").value.trim(),
+        password:$("loginPassword").value
+      })
+    });
+    currentVaultCode = result.vault_code || $("loginCode").value.trim();
+    $("loginPassword").value = "";
+    enterDashboard();
+    showToast("Welcome back to your Galaxy Vault!");
+  } catch(error) {
+    showToast(error.message || "Unable to log in.");
+  } finally { setBusy(form,false); }
+});
+$("registerFormElement").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const password = $("registerPassword").value;
+  const requestedCode = $("registerCode").value.trim().toUpperCase();
+  if (requestedCode && !/^[A-Z0-9]{5,20}$/.test(requestedCode)) return showToast("Your Vault Code must be 5–20 letters or numbers, with no spaces or symbols.");
+  if (password.length < 8) return showToast("Your password must contain at least 8 characters.");
+  if (password !== $("confirmPassword").value) return showToast("The passwords do not match.");
+  setBusy(form,true);
+  try {
+    const result = await apiRequest("/register", {
+      method:"POST",
+      body:JSON.stringify({password, vault_code:requestedCode})
+    });
+    if (!result || !result.vault_code) throw new Error("Account created, but the server did not return a Vault Code. Contact support before retrying.");
+    currentVaultCode = result.vault_code;
+    $("registerPassword").value = "";
+    $("confirmPassword").value = "";
+    $("registerCode").value = "";
+    showVaultCode(result.vault_code);
+    enterDashboard();
+  } catch(error) {
+    showToast(error.message || "Unable to create your vault.");
+  } finally { setBusy(form,false); }
+});
+function showVaultCode(code) {
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:#030615eF;z-index:200;display:grid;place-items:center;padding:20px";
+  const card = document.createElement("div");
+  card.style.cssText = "max-width:430px;width:100%;padding:30px;background:#151d38;border:1px solid #895cff80;border-radius:18px;text-align:center;box-shadow:0 20px 80px #0009";
+  const title = document.createElement("h2"); title.textContent = "Your Vault is Ready! 🌌";
+  const message = document.createElement("p"); message.textContent = "Save this Vault Code. You will need it with your password every time you log in."; message.style.cssText = "color:#aab4d0;line-height:1.6;margin:15px 0";
+  const codeBox = document.createElement("div"); codeBox.textContent = code; codeBox.style.cssText = "padding:16px;background:#080d20;border:1px dashed #a88aff;border-radius:10px;font-size:20px;font-weight:800;letter-spacing:1px;overflow-wrap:anywhere;margin-bottom:15px";
+  const copy = document.createElement("button"); copy.className="btn btn-secondary"; copy.textContent="Copy Vault Code";
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(code); copy.textContent="Copied!"; } catch { showToast("Please copy the Vault Code manually."); } };
+  const close = document.createElement("button"); close.className="btn btn-primary btn-full"; close.textContent="I've Saved My Code"; close.style.marginTop="12px"; close.onclick=()=>overlay.remove();
+  card.append(title,message,codeBox,copy,close); overlay.appendChild(card); document.body.appendChild(overlay);
+}
+function enterDashboard() {
+  $("authScreen").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("vaultBadge").textContent = currentVaultCode || "MY VAULT";
+  loadFiles();
+  loadStorage();
+}
+async function logout() {
+  try { await apiRequest("/logout",{method:"POST",body:JSON.stringify({})}); }
+  catch(error) { showToast(error.message || "Logout request failed."); return; }
+  currentVaultCode = ""; allFiles = [];
+  $("dashboard").classList.add("hidden");
+  $("authScreen").classList.remove("hidden");
+  showLogin();
+  showToast("You have safely logged out.");
+}
+function formatBytes(bytes) {
+  if (!Number.isFinite(Number(bytes)) || Number(bytes) <= 0) return "0 B";
+  const units=["B","KB","MB","GB","TB"], i=Math.min(Math.floor(Math.log(bytes)/Math.log(1024)),units.length-1);
+  return `${(bytes/Math.pow(1024,i)).toFixed(i===0?0:1)} ${units[i]}`;
+}
+function fileCategory(file) {
+  const mime=(file.mime_type || file.type || "").toLowerCase();
+  const name=(file.name || "").toLowerCase();
+  if (mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|bmp|heic)$/i.test(name)) return "image";
+  if (mime.startsWith("video/") || /\.(mp4|mov|avi|mkv|webm)$/i.test(name)) return "video";
+  if (mime.includes("pdf") || mime.includes("word") || mime.includes("text") || mime.includes("spreadsheet") || /\.(pdf|docx?|txt|xlsx?|pptx?)$/i.test(name)) return "document";
+  return "other";
+}
+function fileEmoji(file) {
+  const category=fileCategory(file);
+  return category==="image"?"🖼️":category==="video"?"🎬":category==="document"?"📄":"📦";
+}
+async function loadFiles() {
+  $("fileList").innerHTML='<div class="empty-state"><div>⏳</div><p>Loading your files…</p></div>';
+  try {
+    const result=await apiRequest("/files");
+    allFiles=Array.isArray(result.files)?result.files:[];
+    renderFiles();
+    $("totalFiles").textContent=allFiles.length;
+    $("usedStorage").textContent=formatBytes(allFiles.reduce((sum,file)=>sum+Number(file.size||0),0));
+  } catch(error) {
+    $("fileList").innerHTML='<div class="empty-state"><div>⚠️</div><p>Could not load files. '+escapeHtml(error.message)+'</p></div>';
+  }
+}
+async function loadStorage() {
+  try {
+    const data=await apiRequest("/storage");
+    const used=Number(data.used_bytes||0), limit=Number(data.limit_bytes||0);
+    if (limit>0) {
+      const percent=Math.min(100,used/limit*100);
+      $("storageBar").style.width=percent+"%";
+      $("storagePercent").textContent=percent.toFixed(1)+"% used";
+      $("remainingStorage").textContent=formatBytes(Math.max(0,limit-used));
+      $("usedStorage").textContent=formatBytes(used);
+    } else {
+      $("storagePercent").textContent="Limit not configured";
+      $("remainingStorage").textContent="—";
+    }
+  } catch { $("storagePercent").textContent="Usage unavailable"; $("remainingStorage").textContent="—"; }
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+function renderFiles() {
+  const query=$("searchInput").value.trim().toLowerCase();
+  const filtered=allFiles.filter(file=>{
+    const matchesCategory=activeFilter==="all" || fileCategory(file)===activeFilter;
+    return matchesCategory && String(file.name||"").toLowerCase().includes(query);
+  });
+  $("fileHeading").textContent=activeFilter==="all"?"My Files":activeFilter[0].toUpperCase()+activeFilter.slice(1)+" Files";
+  if (!filtered.length) {
+    $("fileList").innerHTML='<div class="empty-state"><div>📂</div><p>No files found. Upload a file to get started.</p></div>';
+    return;
+  }
+  $("fileList").innerHTML=filtered.map(file=>{
+    const id=encodeURIComponent(file.id);
+    const date=file.created_at?new Date(file.created_at).toLocaleDateString():"";
+    return `<div class="file-row">
+      <div class="file-icon">${fileEmoji(file)}</div>
+      <div class="file-info"><h4 title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</h4><p>${formatBytes(Number(file.size||0))}${date?" · "+escapeHtml(date):""}</p></div>
+      <div class="file-actions">
+        <button class="icon-btn" title="Download" aria-label="Download ${escapeHtml(file.name)}" onclick="downloadFile('${id}')">⬇</button>
+        <button class="icon-btn" title="Delete" aria-label="Delete ${escapeHtml(file.name)}" onclick="deleteFile('${id}')">🗑</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+function filterFiles(category,button) {
+  activeFilter=category;
+  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));
+  if(button) button.classList.add("active");
+  renderFiles();
+}
+$("searchInput").addEventListener("input",renderFiles);
+$("chooseFilesBtn").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",async event=>{
+  await uploadFiles(Array.from(event.target.files||[]));
+  event.target.value="";
+});
+function updateUploadProgress(fileName, percent, status, indeterminate=false) {
+  $("uploadProgress").classList.add("active");
+  $("uploadProgressTitle").textContent=fileName;
+  $("uploadProgressPercent").textContent=indeterminate?"…":`${Math.round(percent)}%`;
+  $("uploadProgressStatus").innerHTML=`<span class="upload-spinner"></span>${escapeHtml(status)}`;
+  $("uploadProgressFill").style.width=`${Math.max(0,Math.min(100,percent))}%`;
+}
+function sendFileWithProgress(file) {
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    const form=new FormData(); form.append("file",file);
+    activeUploadXHR=xhr;
+    uploadCancelled=false;
+    $("cancelUploadBtn").disabled=false;
+    updateUploadProgress(file.name,0,"Preparing upload…");
+    xhr.open("POST",`${API}/upload`);
+    xhr.withCredentials=true;
+    xhr.upload.addEventListener("progress",event=>{
+      if(event.lengthComputable){
+        const percent=event.total?event.loaded/event.total*100:0;
+        updateUploadProgress(file.name,percent,percent>=100?"File sent. Saving to your vault…":"Uploading from your device…");
+      } else updateUploadProgress(file.name,0,"Uploading from your device…",true);
+    });
+    xhr.addEventListener("load",()=>{
+      activeUploadXHR=null;
+      let data=null;
+      try{data=JSON.parse(xhr.responseText)}catch{}
+      if(xhr.status>=200&&xhr.status<300){
+        updateUploadProgress(file.name,100,"Upload complete");
+        resolve(data);
+      } else reject(new Error((data&&(data.error||data.message))||`Upload failed (${xhr.status})`));
+    });
+    xhr.addEventListener("error",()=>{activeUploadXHR=null;reject(new Error("Network error during upload."));});
+    xhr.addEventListener("abort",()=>{activeUploadXHR=null;reject(new Error("__UPLOAD_CANCELLED__"));});
+    xhr.send(form);
+  });
+}
+$("cancelUploadBtn").addEventListener("click",()=>{
+  if(!activeUploadXHR)return;
+  uploadCancelled=true;
+  $("cancelUploadBtn").disabled=true;
+  $("uploadProgressStatus").textContent="Stopping upload…";
+  activeUploadXHR.abort();
+});
+async function uploadFiles(files) {
+  if (!files.length) return;
+  if(activeUploadXHR){showToast("An upload is already in progress.");return;}
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
+    try{
+      updateUploadProgress(file.name,0,`Starting file ${i+1} of ${files.length}…`);
+      await sendFileWithProgress(file);
+      showToast(`${file.name} uploaded successfully.`);
+    }catch(error){
+      if(error.message==="__UPLOAD_CANCELLED__"){
+        $("uploadProgressPercent").textContent="Stopped";
+        $("uploadProgressStatus").textContent=`${file.name} upload was cancelled.`;
+        showToast(`Upload stopped: ${file.name}`);
+      }else{
+        $("uploadProgressStatus").textContent="Upload failed";
+        showToast(`Upload failed for ${file.name}: ${error.message}`);
+      }
+    }
+    if(uploadCancelled)break;
+  }
+  $("cancelUploadBtn").disabled=true;
+  await loadFiles(); await loadStorage();
+  if(!activeUploadXHR){setTimeout(()=>$("uploadProgress").classList.remove("active"),3500);}
+}
+async function downloadFile(encodedId) {
+  try {
+    const response=await fetch(`${API}/download/${encodedId}`,{credentials:"same-origin"});
+    if(!response.ok) {
+      let message="Download failed.";
+      try { const data=await response.json(); message=data.error||message; } catch {}
+      throw new Error(message);
+    }
+    const blob=await response.blob();
+    const disposition=response.headers.get("Content-Disposition")||"";
+    const match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^"]+)"?/i);
+    const filename=match?decodeURIComponent(match[1]||match[2]):"galaxy-vault-download";
+    const url=URL.createObjectURL(blob), link=document.createElement("a");
+    link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  } catch(error) { showToast(error.message); }
+}
+async function deleteFile(encodedId) {
+  if(!confirm("Are you sure you want to permanently delete this file?")) return;
+  try {
+    await apiRequest(`/delete/${encodedId}`,{method:"DELETE"});
+    showToast("File deleted.");
+    await loadFiles(); await loadStorage();
+  } catch(error) { showToast(error.message||"Could not delete file."); }
+}
+const uploadZone=$("uploadZone");
+["dragenter","dragover"].forEach(type=>uploadZone.addEventListener(type,event=>{event.preventDefault();uploadZone.classList.add("dragover");}));
+["dragleave","drop"].forEach(type=>uploadZone.addEventListener(type,event=>{event.preventDefault();uploadZone.classList.remove("dragover");}));
+uploadZone.addEventListener("drop",event=>uploadFiles(Array.from(event.dataTransfer.files||[])));
+$("year").textContent=new Date().getFullYear();
+
+// Ask the backend whether a valid session already exists.
+// A 401 response simply leaves the visitor on the login screen.
+(async function restoreSession(){
+  try {
+    const result=await apiRequest("/session");
+    if(result && result.authenticated) {
+      currentVaultCode=result.vault_code||"";
+      enterDashboard();
+    }
+  } catch {}
+})();
+</script>
+</body>
+</html>
