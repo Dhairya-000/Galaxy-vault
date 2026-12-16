@@ -1,23 +1,50 @@
-import os, uuid, secrets, string
+import os
+import uuid
+import secrets
+import string
+import logging
 from io import BytesIO
-from flask import Flask, request, jsonify, session, send_file, send_from_directory
+
+from flask import (
+    Flask, request, jsonify, session,
+    send_file, send_from_directory
+)
 from werkzeug.utils import secure_filename
 from supabase import create_client
 
+# ---------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------
+
 BASE = os.path.dirname(os.path.abspath(__file__))
-LIMIT = 1024 ** 3  # 1 GB per vault
+LIMIT = 1024 ** 3  # 1 GiB per vault
 BUCKET = "galaxy-vault"
+
+# These values must be configured in Render > Environment.
 URL = os.environ["SUPABASE_URL"]
 ANON = os.environ["SUPABASE_ANON_KEY"]
 SERVICE = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+FLASK_SECRET = os.environ["FLASK_SECRET_KEY"]
 
-db = create_client(URL, SERVICE)  # Server-side only; never expose this key.
+# Use the service-role key only on this server. Never put it in index.html.
+db = create_client(URL, SERVICE)
+
 app = Flask(__name__)
-app.secret_key = os.environ["FLASK_SECRET_KEY"]
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  SESSION_COOKIE_SECURE=os.getenv("RENDER") is not None,
-                  MAX_CONTENT_LENGTH=LIMIT + 1024 * 1024)
+app.secret_key = FLASK_SECRET
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")),
+    MAX_CONTENT_LENGTH=LIMIT + (1024 * 1024)
+)
 
+logging.basicConfig(level=logging.INFO)
+app.logger.setLevel(logging.INFO)
+
+
+# ---------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------
 
 def reply_error(message, status=400):
     return jsonify(success=False, error=message), status
@@ -28,101 +55,216 @@ def current_user():
 
 
 def profile_for_code(code):
-    result = db.table("vault_profiles").select("id,vault_code").eq(
-        "vault_code", code).limit(1).execute()
+    result = (
+        db.table("vault_profiles")
+        .select("id,vault_code")
+        .eq("vault_code", code)
+        .limit(1)
+        .execute()
+    )
     return result.data[0] if result.data else None
 
 
 def list_files(user_id):
     result = db.storage.from_(BUCKET).list(user_id)
     files = []
+
     for item in result or []:
         name = item.get("name", "")
-        meta = item.get("metadata") or {}
+        metadata = item.get("metadata") or {}
+
         if not name or name.startswith("."):
             continue
+
         files.append({
-            "id": name, "name": name.split("_", 1)[1] if "_" in name else name,
-            "size": int(meta.get("size") or 0),
-            "mime_type": meta.get("mimetype") or "application/octet-stream",
+            "id": name,
+            "name": name.split("_", 1)[1] if "_" in name else name,
+            "size": int(metadata.get("size") or 0),
+            "mime_type": metadata.get("mimetype") or "application/octet-stream",
             "created_at": item.get("created_at") or item.get("updated_at")
         })
+
     return files
 
 
 def used_bytes(user_id):
-    return sum(f["size"] for f in list_files(user_id))
+    return sum(file_info["size"] for file_info in list_files(user_id))
 
+
+# ---------------------------------------------------------
+# Website
+# ---------------------------------------------------------
 
 @app.get("/")
 def home():
     return send_from_directory(BASE, "index.html")
 
 
+# ---------------------------------------------------------
+# Session
+# ---------------------------------------------------------
+
 @app.get("/api/session")
 def check_session():
-    uid = current_user()
-    if not uid:
-        return jsonify(authenticated=False)
-    row = db.table("vault_profiles").select("vault_code").eq("id", uid).limit(1).execute()
-    if not row.data:
-        session.clear()
-        return jsonify(authenticated=False)
-    return jsonify(authenticated=True, vault_code=row.data[0]["vault_code"])
+    user_id = current_user()
 
+    if not user_id:
+        return jsonify(authenticated=False)
+
+    try:
+        result = (
+            db.table("vault_profiles")
+            .select("vault_code")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+        )
+
+        if not result.data:
+            session.clear()
+            return jsonify(authenticated=False)
+
+        return jsonify(
+            authenticated=True,
+            vault_code=result.data[0]["vault_code"]
+        )
+
+    except Exception:
+        app.logger.exception("SESSION CHECK FAILED")
+        return reply_error("Could not check your session.", 500)
+
+
+# ---------------------------------------------------------
+# Create Vault / Registration
+# ---------------------------------------------------------
 
 @app.post("/api/register")
 def register():
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
+
     if not isinstance(password, str) or len(password) < 8:
         return reply_error("Password must be at least 8 characters.")
-    # Supabase Auth needs an email identifier; this private, non-mailbox address
-    # is generated from the Vault Code. Users never need an email address.
-    for _ in range(5):
-        code = "".join(secrets.choice(string.ascii_uppercase + string.digits)
-                       for _ in range(12))
-        email = code.lower() + "@vault.galaxy.invalid"
-        try:
-            created = db.auth.admin.create_user({
-                "email": email, "password": password, "email_confirm": True
-            })
-            uid = created.user.id
-            db.table("vault_profiles").insert({"id": uid, "vault_code": code}).execute()
-            session.clear()
-            session["user_id"] = uid
-            return jsonify(success=True, vault_code=code)
-        except Exception:
-            # A failed profile insert must not leave an orphan Auth account.
-            try:
-                if "uid" in locals():
-                    db.auth.admin.delete_user(uid)
-                    del uid
-            except Exception:
-                pass
-    return reply_error("Could not create a vault. Please try again.", 500)
 
+    # Supabase Auth requires an email identifier. This generated address
+    # is used internally; users do not need to provide an email address.
+    for attempt in range(5):
+        code = "".join(
+            secrets.choice(string.ascii_uppercase + string.digits)
+            for _ in range(12)
+        )
+        email = code.lower() + "@vault.galaxy.invalid"
+        user_id = None
+
+        try:
+            app.logger.info(
+                "Starting vault creation (attempt %s).", attempt + 1
+            )
+
+            created = db.auth.admin.create_user({
+                "email": email,
+                "password": password,
+                "email_confirm": True
+            })
+
+            if not created or not created.user:
+                raise RuntimeError(
+                    "Supabase Auth did not return a created user."
+                )
+
+            user_id = created.user.id
+            app.logger.info("Supabase Auth user created successfully.")
+
+            db.table("vault_profiles").insert({
+                "id": user_id,
+                "vault_code": code
+            }).execute()
+
+            app.logger.info("Vault profile row inserted successfully.")
+
+            session.clear()
+            session["user_id"] = user_id
+
+            return jsonify(
+                success=True,
+                vault_code=code
+            )
+
+        except Exception:
+            # This traceback appears in Render Logs and identifies
+            # the real reason registration failed.
+            app.logger.exception(
+                "VAULT CREATION FAILED (attempt %s).", attempt + 1
+            )
+
+            # If Auth user creation succeeded but profile insertion failed,
+            # try to remove the incomplete Auth account.
+            if user_id:
+                try:
+                    db.auth.admin.delete_user(user_id)
+                    app.logger.info(
+                        "Removed incomplete Auth user after registration failure."
+                    )
+                except Exception:
+                    app.logger.exception(
+                        "FAILED TO CLEAN UP INCOMPLETE AUTH USER."
+                    )
+
+    return reply_error(
+        "Could not create a vault. Please check Render Logs for the "
+        "VAULT CREATION FAILED error.",
+        500
+    )
+
+
+# ---------------------------------------------------------
+# Login
+# ---------------------------------------------------------
 
 @app.post("/api/login")
 def login():
     data = request.get_json(silent=True) or {}
-    code, password = str(data.get("vault_code", "")).strip().upper(), data.get("password", "")
+
+    code = str(data.get("vault_code", "")).strip().upper()
+    password = data.get("password", "")
+
     if not code or not isinstance(password, str):
         return reply_error("Enter your Vault Code and password.")
-    profile = profile_for_code(code)
-    if not profile:
-        return reply_error("Incorrect Vault Code or password.", 401)
+
     try:
-        auth = create_client(URL, ANON)
-        auth.auth.sign_in_with_password({
-            "email": code.lower() + "@vault.galaxy.invalid", "password": password
+        profile = profile_for_code(code)
+
+        if not profile:
+            return reply_error(
+                "Incorrect Vault Code or password.",
+                401
+            )
+
+        auth_client = create_client(URL, ANON)
+        auth_client.auth.sign_in_with_password({
+            "email": code.lower() + "@vault.galaxy.invalid",
+            "password": password
         })
+
         session.clear()
         session["user_id"] = profile["id"]
-        return jsonify(success=True, vault_code=code)
-    except Exception:
-        return reply_error("Incorrect Vault Code or password.", 401)
 
+        return jsonify(
+            success=True,
+            vault_code=code
+        )
+
+    except Exception:
+        app.logger.exception("LOGIN FAILED")
+        return reply_error(
+            "Incorrect Vault Code or password.",
+            401
+        )
+
+
+# ---------------------------------------------------------
+# Logout
+# ---------------------------------------------------------
 
 @app.post("/api/logout")
 def logout():
@@ -130,84 +272,185 @@ def logout():
     return jsonify(success=True)
 
 
+# ---------------------------------------------------------
+# List Files
+# ---------------------------------------------------------
+
 @app.get("/api/files")
 def files():
-    uid = current_user()
-    if not uid:
-        return reply_error("Please log in.", 401)
-    return jsonify(files=list_files(uid))
+    user_id = current_user()
 
+    if not user_id:
+        return reply_error("Please log in.", 401)
+
+    try:
+        return jsonify(files=list_files(user_id))
+    except Exception:
+        app.logger.exception("LIST FILES FAILED")
+        return reply_error("Could not load your files.", 500)
+
+
+# ---------------------------------------------------------
+# Storage Usage
+# ---------------------------------------------------------
 
 @app.get("/api/storage")
 def storage():
-    uid = current_user()
-    if not uid:
-        return reply_error("Please log in.", 401)
-    return jsonify(used_bytes=used_bytes(uid), limit_bytes=LIMIT)
+    user_id = current_user()
 
+    if not user_id:
+        return reply_error("Please log in.", 401)
+
+    try:
+        return jsonify(
+            used_bytes=used_bytes(user_id),
+            limit_bytes=LIMIT
+        )
+    except Exception:
+        app.logger.exception("STORAGE USAGE CHECK FAILED")
+        return reply_error("Could not check storage usage.", 500)
+
+
+# ---------------------------------------------------------
+# Upload Files
+# ---------------------------------------------------------
 
 @app.post("/api/upload")
 def upload():
-    uid = current_user()
-    if not uid:
+    user_id = current_user()
+
+    if not user_id:
         return reply_error("Please log in.", 401)
-    file = request.files.get("file")
-    if not file or not file.filename:
+
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file or not uploaded_file.filename:
         return reply_error("Choose a file first.")
-    original = secure_filename(file.filename) or "upload"
-    content = file.read(LIMIT + 1)
+
+    original_name = secure_filename(uploaded_file.filename) or "upload"
+    content = uploaded_file.read(LIMIT + 1)
+
     if len(content) > LIMIT:
-        return reply_error("This file is larger than the 1 GB vault limit.")
-    if used_bytes(uid) + len(content) > LIMIT:
-        return reply_error("Not enough space. Each vault has a 1 GB limit.", 413)
-    object_name = uuid.uuid4().hex + "_" + original
-    try:
-        db.storage.from_(BUCKET).upload(
-            f"{uid}/{object_name}", content,
-            {"content-type": file.mimetype or "application/octet-stream",
-             "upsert": "false"}
+        return reply_error(
+            "This file is larger than the 1 GB vault limit.",
+            413
         )
+
+    try:
+        if used_bytes(user_id) + len(content) > LIMIT:
+            return reply_error(
+                "Not enough space. Each vault has a 1 GB limit.",
+                413
+            )
+
+        object_name = uuid.uuid4().hex + "_" + original_name
+
+        db.storage.from_(BUCKET).upload(
+            f"{user_id}/{object_name}",
+            content,
+            {
+                "content-type": (
+                    uploaded_file.mimetype or "application/octet-stream"
+                ),
+                "upsert": "false"
+            }
+        )
+
         return jsonify(success=True)
+
     except Exception:
+        app.logger.exception("FILE UPLOAD FAILED")
         return reply_error("Upload failed. Please try again.", 500)
 
 
+# ---------------------------------------------------------
+# Download Files
+# ---------------------------------------------------------
+
 @app.get("/api/download/<file_id>")
 def download(file_id):
-    uid = current_user()
-    if not uid:
-        return reply_error("Please log in.", 401)
-    # Only allow a simple object name, always within this user's folder.
-    if "/" in file_id or "\\" in file_id or file_id in ("", ".", ".."):
-        return reply_error("File not found.", 404)
-    try:
-        files = {f["id"]: f for f in list_files(uid)}
-        info = files.get(file_id)
-        if not info:
-            return reply_error("File not found.", 404)
-        data = db.storage.from_(BUCKET).download(f"{uid}/{file_id}")
-        return send_file(BytesIO(data), as_attachment=True,
-                         download_name=info["name"],
-                         mimetype=info["mime_type"])
-    except Exception:
-        return reply_error("Download failed.", 500)
+    user_id = current_user()
 
+    if not user_id:
+        return reply_error("Please log in.", 401)
+
+    if (
+        "/" in file_id
+        or "\\" in file_id
+        or file_id in ("", ".", "..")
+    ):
+        return reply_error("File not found.", 404)
+
+    try:
+        available_files = {
+            file_info["id"]: file_info
+            for file_info in list_files(user_id)
+        }
+        file_info = available_files.get(file_id)
+
+        if not file_info:
+            return reply_error("File not found.", 404)
+
+        content = db.storage.from_(BUCKET).download(
+            f"{user_id}/{file_id}"
+        )
+
+        return send_file(
+            BytesIO(content),
+            as_attachment=True,
+            download_name=file_info["name"],
+            mimetype=file_info["mime_type"]
+        )
+
+    except Exception:
+        app.logger.exception("FILE DOWNLOAD FAILED")
+        return reply_error("Download failed. Please try again.", 500)
+
+
+# ---------------------------------------------------------
+# Delete Files
+# ---------------------------------------------------------
 
 @app.delete("/api/delete/<file_id>")
 def delete(file_id):
-    uid = current_user()
-    if not uid:
-        return reply_error("Please log in.", 401)
-    if "/" in file_id or "\\" in file_id or file_id in ("", ".", ".."):
-        return reply_error("File not found.", 404)
-    try:
-        if file_id not in {f["id"] for f in list_files(uid)}:
-            return reply_error("File not found.", 404)
-        db.storage.from_(BUCKET).remove([f"{uid}/{file_id}"])
-        return jsonify(success=True)
-    except Exception:
-        return reply_error("Delete failed.", 500)
+    user_id = current_user()
 
+    if not user_id:
+        return reply_error("Please log in.", 401)
+
+    if (
+        "/" in file_id
+        or "\\" in file_id
+        or file_id in ("", ".", "..")
+    ):
+        return reply_error("File not found.", 404)
+
+    try:
+        available_ids = {
+            file_info["id"]
+            for file_info in list_files(user_id)
+        }
+
+        if file_id not in available_ids:
+            return reply_error("File not found.", 404)
+
+        db.storage.from_(BUCKET).remove([
+            f"{user_id}/{file_id}"
+        ])
+
+        return jsonify(success=True)
+
+    except Exception:
+        app.logger.exception("FILE DELETE FAILED")
+        return reply_error("Delete failed. Please try again.", 500)
+
+
+# ---------------------------------------------------------
+# Start Server
+# ---------------------------------------------------------
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", 5000))
+    )
