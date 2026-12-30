@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Vault — Built-in File Viewer &amp; Vault</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #090d1e 0%, #141933 55%, #1d1438 100%);
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-strong: rgba(255, 255, 255, 0.11);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f5f7ff;
+      --muted: #a6b0cf;
+      --accent: #7c5cff;
+      --accent-2: #00d4ff;
+      --code-bg: #080b18;
+      --ok: #2ee59d;
+      --warn: #ffb84d;
+      --danger: #ff5c7c;
+    }
+
+    [data-theme="light"] {
+      --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #f8fafc 55%, #f3e8ff 100%);
+      --surface: rgba(255, 255, 255, 0.85);
+      --surface-strong: rgba(255, 255, 255, 0.98);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #5b3df5;
+      --accent-2: #0284c7;
+      --code-bg: #f1f5f9;
+      --ok: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text);
+      padding: 16px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 20px rgba(124, 92, 255, 0.28);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button, .btn-label {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    button:hover, .btn-label:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button.active-tab {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 1px var(--accent-2);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #ffffff;
+      border: none;
+    }
+
+    .btn-danger {
+      border-color: rgba(255, 92, 124, 0.35);
+      color: var(--danger);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .dropzone {
+      margin: 14px;
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 18px 14px;
+      text-align: center;
+      background: var(--surface);
+      transition: border-color 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: var(--surface-strong);
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+    }
+
+    .dropzone span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .vault-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0 14px 14px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    .vault-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .vault-item.selected {
+      border-color: var(--accent-2);
+      background: var(--surface-strong);
+    }
+
+    .vault-item-main {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .vault-item-name {
+      font-size: 0.86rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .vault-item-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .vault-item-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      padding: 6px 9px;
+      font-size: 0.76rem;
+      border-radius: 8px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-strong);
+      font-size: 0.82rem;
+    }
+
+    .meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .tag.mode {
+      color: var(--ok);
+      border-color: rgba(46, 229, 157, 0.35);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .toolbar button {
+      padding: 6px 11px;
+      font-size: 0.78rem;
+    }
+
+    .viewport {
+      min-height: 440px;
+      max-height: 75vh;
+      overflow: auto;
+      background: var(--code-bg);
+      position: relative;
+    }
+
+    .empty-state {
+      min-height: 440px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 28px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    pre.code-view {
+      margin: 0;
+      padding: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--text);
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    pre.code-view.wrap {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .frame-view {
+      width: 100%;
+      height: 70vh;
+      border: none;
+      background: #ffffff;
+      display: block;
+    }
+
+    .media-stage {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      min-height: 400px;
+    }
+
+    .media-stage img,
+    .media-stage video {
+      max-width: 100%;
+      max-height: 60vh;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .media-stage audio {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .status-toast {
+      font-size: 0.82rem;
+      color: var(--accent-2);
+      min-height: 1.2em;
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">GV</div>
+        <div>
+          <h1>Galaxy Vault — Built-in File Viewer</h1>
+          <p>Single-file client-side vault &amp; viewer • Open any file in browser with zero backend</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <label class="btn-label btn-primary" for="fileInput">+ Add Files to Vault</label>
+        <input type="file" id="fileInput" multiple />
+        <button type="button" id="themeToggle">Light / Dark</button>
+      </div>
+    </header>
+
+    <div class="status-toast" id="statusToast">Ready. Add files to store in your session vault and open them in the built-in viewer.</div>
+
+    <div class="grid-layout">
+      <aside class="panel">
+        <div class="panel-header">
+          <span>Vault Files (<span id="vaultCount">0</span>)</span>
+          <button type="button" class="icon-btn btn-danger" id="clearVaultBtn">Clear</button>
+        </div>
+
+        <div class="dropzone" id="dropzone" role="button" tabindex="0">
+          <strong>Drop files here or tap to browse</strong>
+          <span>Code, text, HTML, PDF, images, audio, video &amp; raw bytes</span>
+        </div>
+
+        <div class="vault-list" id="vaultList"></div>
+      </aside>
+
+      <main class="panel">
+        <div class="meta-bar">
+          <div class="meta-tags">
+            <span class="tag" id="fileNameTag">No file selected</span>
+            <span class="tag" id="fileSizeTag">0 B</span>
+            <span class="tag" id="fileMimeTag">none</span>
+            <span class="tag mode" id="viewModeTag">Built-in Viewer</span>
+          </div>
+          <div class="toolbar" id="toolbar"></div>
+        </div>
+
+        <div class="viewport" id="viewport">
+          <div class="empty-state" id="emptyState">
+            <div>
+              <strong>Built-in File Viewer Ready</strong><br />
+              Add a file on the left and click <b>View</b> to open it right here in your browser.
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const vaultList = document.getElementById("vaultList");
+    const vaultCount = document.getElementById("vaultCount");
+    const clearVaultBtn = document.getElementById("clearVaultBtn");
+    const viewport = document.getElementById("viewport");
+    const toolbar = document.getElementById("toolbar");
+    const statusToast = document.getElementById("statusToast");
+    const themeToggle = document.getElementById("themeToggle");
+
+    const fileNameTag = document.getElementById("fileNameTag");
+    const fileSizeTag = document.getElementById("fileSizeTag");
+    const fileMimeTag = document.getElementById("fileMimeTag");
+    const viewModeTag = document.getElementById("viewModeTag");
+
+    const TEXT_EXTENSIONS = new Set([
+      "txt", "md", "markdown", "html", "htm", "css", "scss", "less",
+      "js", "mjs", "cjs", "ts", "jsx", "tsx", "json", "jsonl", "xml",
+      "svg", "csv", "tsv", "py", "java", "c", "cpp", "h", "hpp", "cs",
+      "go", "rs", "php", "rb", "sh", "bash", "bat", "ps1", "sql",
+      "yaml", "yml", "toml", "ini", "cfg", "conf", "log", "env"
+    ]);
+
+    const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"]);
+    const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "m4a", "aac", "flac", "weba"]);
+    const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "ogg", "mov", "m4v"]);
+
+    let vaultItems = [];
+    let selectedId = null;
+    let currentObjectUrl = null;
+    let currentText = "";
+    let wordWrap = false;
+
+    function notify(msg) {
+      statusToast.textContent = msg;
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("gv_theme", theme);
+    }
+
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      setTheme(next);
+    });
+
+    setTheme(localStorage.getItem("gv_theme") || "dark");
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    }
+
+    function getExtension(name) {
+      const parts = name.toLowerCase().split(".");
+      return parts.length > 1 ? parts.pop() : "";
+    }
+
+    function revokeCurrentUrl() {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+    }
+
+    function renderVaultList() {
+      vaultCount.textContent = String(vaultItems.length);
+      vaultList.innerHTML = "";
+
+      if (vaultItems.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "vault-item-meta";
+        empty.style.padding = "8px 4px";
+        empty.textContent = "No files in Galaxy Vault yet.";
+        vaultList.appendChild(empty);
+        return;
+      }
+
+      vaultItems.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "vault-item" + (item.id === selectedId ? " selected" : "");
+
+        const main = document.createElement("div");
+        main.className = "vault-item-main";
+        main.addEventListener("click", () => openItemInViewer(item.id));
+
+        const title = document.createElement("div");
+        title.className = "vault-item-name";
+        title.textContent = item.file.name;
+
+        const meta = document.createElement("div");
+        meta.className = "vault-item-meta";
+        meta.textContent = `${formatBytes(item.file.size)} • ${getExtension(item.file.name).toUpperCase() || "FILE"}`;
+
+        main.append(title, meta);
+
+        const actions = document.createElement("div");
+        actions.className = "vault-item-actions";
+
+        const viewBtn = document.createElement("button");
+        viewBtn.type = "button";
+        viewBtn.className = "icon-btn btn-primary";
+        viewBtn.textContent = "View";
+        viewBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openItemInViewer(item.id);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn btn-danger";
+        delBtn.textContent = "×";
+        delBtn.title = "Remove from vault";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeItem(item.id);
+        });
+
+        actions.append(viewBtn, delBtn);
+        row.append(main, actions);
+        vaultList.appendChild(row);
+      });
+    }
+
+    function addFilesToVault(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      let firstNewId = null;
+      files.forEach((file) => {
+        const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        if (!firstNewId) firstNewId = id;
+        vaultItems.unshift({ id, file });
+      });
+
+      renderVaultList();
+      notify(`Added ${files.length} file(s) to Galaxy Vault.`);
+
+      if (firstNewId) {
+        openItemInViewer(firstNewId);
+      }
+    }
+
+    function removeItem(id) {
+      vaultItems = vaultItems.filter((x) => x.id !== id);
+      if (selectedId === id) {
+        selectedId = null;
+        revokeCurrentUrl();
+        toolbar.innerHTML = "";
+        fileNameTag.textContent = "No file selected";
+        fileSizeTag.textContent = "0 B";
+        fileMimeTag.textContent = "none";
+        viewModeTag.textContent = "Built-in Viewer";
+        viewport.innerHTML = `<div class="empty-state"><div><strong>File Removed</strong><br />Select another file from Galaxy Vault or add a new one.</div></div>`;
+      }
+      renderVaultList();
+      notify("Removed file from Galaxy Vault.");
+    }
+
+    clearVaultBtn.addEventListener("click", () => {
+      vaultItems = [];
+      selectedId = null;
+      revokeCurrentUrl();
+      toolbar.innerHTML = "";
+      fileNameTag.textContent = "No file selected";
+      fileSizeTag.textContent = "0 B";
+      fileMimeTag.textContent = "none";
+      viewModeTag.textContent = "Built-in Viewer";
+      viewport.innerHTML = `<div class="empty-state"><div><strong>Vault Cleared</strong><br />Add files to open them in the built-in browser viewer.</div></div>`;
+      renderVaultList();
+      notify("Cleared all files from Galaxy Vault.");
+    });
+
+    function renderTextContent(text, modeLabel = "Text / Code") {
+      currentText = text;
+      viewModeTag.textContent = modeLabel;
+      toolbar.innerHTML = "";
+
+      const wrapBtn = document.createElement("button");
+      wrapBtn.type = "button";
+      wrapBtn.textContent = wordWrap ? "No Wrap" : "Word Wrap";
+      wrapBtn.addEventListener("click", () => {
+        wordWrap = !wordWrap;
+        const pre = viewport.querySelector("pre.code-view");
+        if (pre) pre.classList.toggle("wrap", wordWrap);
+        wrapBtn.textContent = wordWrap ? "No Wrap" : "Word Wrap";
+      });
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy All";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(currentText);
+          notify("Copied content to clipboard.");
+        } catch {
+          notify("Clipboard blocked; select text directly in viewer.");
+        }
+      });
+
+      toolbar.append(wrapBtn, copyBtn);
+
+      const pre = document.createElement("pre");
+      pre.className = "code-view" + (wordWrap ? " wrap" : "");
+      pre.textContent = text;
+      viewport.innerHTML = "";
+      viewport.appendChild(pre);
+    }
+
+    function renderHtmlPreview(htmlText, rawText) {
+      currentText = rawText;
+      viewModeTag.textContent = "Live HTML Preview";
+      toolbar.innerHTML = "";
+
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "active-tab";
+      previewBtn.textContent = "Live Preview";
+
+      const sourceBtn = document.createElement("button");
+      sourceBtn.type = "button";
+      sourceBtn.textContent = "View Source";
+
+      previewBtn.addEventListener("click", () => {
+        previewBtn.classList.add("active-tab");
+        sourceBtn.classList.remove("active-tab");
+        renderHtmlPreview(htmlText, rawText);
+      });
+
+      sourceBtn.addEventListener("click", () => {
+        renderTextContent(rawText, "HTML Source");
+      });
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy HTML";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(rawText);
+          notify("Copied HTML source.");
+        } catch {
+          notify("Clipboard blocked; switch to View Source.");
+        }
+      });
+
+      toolbar.append(previewBtn, sourceBtn, copyBtn);
+
+      const iframe = document.createElement("iframe");
+      iframe.className = "frame-view";
+      iframe.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
+      iframe.srcdoc = htmlText;
+      viewport.innerHTML = "";
+      viewport.appendChild(iframe);
+    }
+
+    function renderPdfOrMedia(file, kind) {
+      revokeCurrentUrl();
+      currentObjectUrl = URL.createObjectURL(file);
+      toolbar.innerHTML = "";
+
+      const openTabBtn = document.createElement("button");
+      openTabBtn.type = "button";
+      openTabBtn.textContent = "Open in Browser Tab";
+      openTabBtn.addEventListener("click", () => {
+        window.open(currentObjectUrl, "_blank", "noopener,noreferrer");
+      });
+      toolbar.appendChild(openTabBtn);
+
+      viewport.innerHTML = "";
+
+      if (kind === "pdf") {
+        viewModeTag.textContent = "PDF Viewer";
+        const iframe = document.createElement("iframe");
+        iframe.className = "frame-view";
+        iframe.src = currentObjectUrl;
+        viewport.appendChild(iframe);
+        return;
+      }
+
+      const stage = document.createElement("div");
+      stage.className = "media-stage";
+
+      if (kind === "image") {
+        viewModeTag.textContent = "Image Viewer";
+        const img = document.createElement("img");
+        img.src = currentObjectUrl;
+        img.alt = file.name;
+        stage.appendChild(img);
+      } else if (kind === "audio") {
+        viewModeTag.textContent = "Audio Player";
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = currentObjectUrl;
+        stage.appendChild(audio);
+      } else if (kind === "video") {
+        viewModeTag.textContent = "Video Player";
+        const video = document.createElement("video");
+        video.controls = true;
+        video.src = currentObjectUrl;
+        stage.appendChild(video);
+      }
+
+      viewport.appendChild(stage);
+    }
+
+    async function renderBinaryFallback(file) {
+      viewModeTag.textContent = "Binary / Hex Inspector";
+      toolbar.innerHTML = "";
+
+      const slice = file.slice(0, 65536);
+      const buffer = await slice.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+
+      const hexLines = [];
+      for (let i = 0; i < bytes.length; i += 16) {
+        const chunk = bytes.slice(i, i + 16);
+        const offset = i.toString(16).padStart(8, "0");
+        const hexPart = Array.from(chunk).map((b) => b.toString(16).padStart(2, "0")).join(" ").padEnd(47, " ");
+        const asciiPart = Array.from(chunk).map((b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : ".")).join("");
+        hexLines.push(`${offset}  ${hexPart}  |${asciiPart}|`);
+      }
+
+      const report = [
+        `File Name : ${file.name}`,
+        `File Size : ${formatBytes(file.size)} (${file.size} bytes)`,
+        `MIME Type : ${file.type || "application/octet-stream"}`,
+        `Inspector : Showing first ${bytes.length} bytes (Hex + ASCII)`,
+        "",
+        ...hexLines
+      ].join("
+");
+
+      renderTextContent(report, "Binary / Hex Inspector");
+    }
+
+    async function openItemInViewer(id) {
+      const target = vaultItems.find((x) => x.id === id);
+      if (!target) return;
+
+      selectedId = id;
+      renderVaultList();
+      revokeCurrentUrl();
+
+      const file = target.file;
+      const ext = getExtension(file.name);
+      const mime = (file.type || "").toLowerCase();
+
+      fileNameTag.textContent = file.name;
+      fileSizeTag.textContent = formatBytes(file.size);
+      fileMimeTag.textContent = file.type || "application/octet-stream";
+      notify(`Viewing "${file.name}" in Galaxy Vault.`);
+
+      if (ext === "html" || ext === "htm" || mime === "text/html") {
+        const raw = await file.text();
+        renderHtmlPreview(raw, raw);
+        return;
+      }
+
+      if (ext === "pdf" || mime === "application/pdf") {
+        renderPdfOrMedia(file, "pdf");
+        return;
+      }
+
+      if (IMAGE_EXTENSIONS.has(ext) || mime.startsWith("image/")) {
+        renderPdfOrMedia(file, "image");
+        return;
+      }
+
+      if (AUDIO_EXTENSIONS.has(ext) || mime.startsWith("audio/")) {
+        renderPdfOrMedia(file, "audio");
+        return;
+      }
+
+      if (VIDEO_EXTENSIONS.has(ext) || mime.startsWith("video/")) {
+        renderPdfOrMedia(file, "video");
+        return;
+      }
+
+      if (TEXT_EXTENSIONS.has(ext) || mime.startsWith("text/") || mime.includes("json") || mime.includes("xml")) {
+        const text = await file.text();
+        renderTextContent(text, `${ext ? ext.toUpperCase() : "Text"} Viewer`);
+        return;
+      }
+
+      await renderBinaryFallback(file);
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      addFilesToVault(e.target.files);
+      fileInput.value = "";
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files) {
+        addFilesToVault(e.dataTransfer.files);
+      }
+    });
+
+    renderVaultList();
+  </script>
+</body>
+</html>
